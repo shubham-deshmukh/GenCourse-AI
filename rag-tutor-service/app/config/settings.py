@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     # Optional separate endpoint/key if embeddings use a different OpenAI-compatible provider
     EMBEDDING_BASE_URL: str | None = None
     EMBEDDING_API_KEY: str | None = None
+    EMBEDDING_DIMENSIONS: int | None = Field(default=None, ge=1)
+
+    QDRANT_COLLECTION_NAME: str = "course_lessons"
 
     # TODO: Make REDIS_URL required once Redis is configured for this service.
     REDIS_URL: str | None = None

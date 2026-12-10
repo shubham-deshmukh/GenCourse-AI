@@ -25,7 +25,7 @@ async def health_check(request: Request) -> JSONResponse:
         )
         checks["qdrant"] = "ok"
     except Exception:
-        logger.error("health_check_failed", dependency="qdrant", exc_info=True)
+        logger.exception("health_check_failed", dependency="qdrant")
         checks["qdrant"] = "error"
 
     # TODO: Add Redis ping check once Redis is configured and added to lifespan.

@@ -8,7 +8,12 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.api.dependencies import get_request_id, verify_internal_api_key
-from app.config.logging import bind_log_context, clear_log_context, configure_logging, get_logger
+from app.config.logging import (
+    bind_log_context,
+    clear_log_context,
+    configure_logging,
+    get_logger,
+)
 from app.config.settings import Settings, get_settings
 from app.main import app
 
@@ -81,16 +86,18 @@ def test_health_ok_and_request_id_propagated(monkeypatch: pytest.MonkeyPatch) ->
     mock_qdrant.get_collections = AsyncMock(return_value=MagicMock(collections=[]))
     mock_qdrant.close = AsyncMock()
 
-    with patch("app.main.AsyncQdrantClient", return_value=mock_qdrant):
-        with TestClient(app) as client:
-            res = client.get("/health", headers={"X-Request-Id": "trace-abc"})
-            assert res.status_code == 200
-            assert res.json() == {"status": "ok", "checks": {"qdrant": "ok"}}
-            assert res.headers["X-Request-Id"] == "trace-abc"
+    with (
+        patch("app.main.AsyncQdrantClient", return_value=mock_qdrant),
+        TestClient(app) as client,
+    ):
+        res = client.get("/health", headers={"X-Request-Id": "trace-abc"})
+        assert res.status_code == 200
+        assert res.json() == {"status": "ok", "checks": {"qdrant": "ok"}}
+        assert res.headers["X-Request-Id"] == "trace-abc"
 
-            res_generated = client.get("/health")
-            assert res_generated.status_code == 200
-            assert len(res_generated.headers["X-Request-Id"]) == 32
+        res_generated = client.get("/health")
+        assert res_generated.status_code == 200
+        assert len(res_generated.headers["X-Request-Id"]) == 32
 
     mock_qdrant.close.assert_awaited_once()
 
@@ -101,11 +108,13 @@ def test_health_returns_503_when_qdrant_unreachable(monkeypatch: pytest.MonkeyPa
     mock_qdrant.get_collections = AsyncMock(side_effect=ConnectionError("qdrant down"))
     mock_qdrant.close = AsyncMock()
 
-    with patch("app.main.AsyncQdrantClient", return_value=mock_qdrant):
-        with TestClient(app) as client:
-            res = client.get("/health")
-            assert res.status_code == 503
-            assert res.json() == {"status": "degraded", "checks": {"qdrant": "error"}}
+    with (
+        patch("app.main.AsyncQdrantClient", return_value=mock_qdrant),
+        TestClient(app) as client,
+    ):
+        res = client.get("/health")
+        assert res.status_code == 503
+        assert res.json() == {"status": "degraded", "checks": {"qdrant": "error"}}
 
     mock_qdrant.close.assert_awaited_once()
 
