@@ -1,3 +1,4 @@
+from app.schemas.chat import ChatHistoryMessage, ChatRequest, ChatResponse, Citation
 from app.schemas.course import (
     CoursePayload,
     IngestResponse,
@@ -5,4 +6,13 @@ from app.schemas.course import (
     ModulePayload,
 )
 
-__all__ = ["CoursePayload", "IngestResponse", "LessonPayload", "ModulePayload"]
+__all__ = [
+    "ChatHistoryMessage",
+    "ChatRequest",
+    "ChatResponse",
+    "Citation",
+    "CoursePayload",
+    "IngestResponse",
+    "LessonPayload",
+    "ModulePayload",
+]

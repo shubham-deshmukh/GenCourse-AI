@@ -129,6 +129,14 @@ class QdrantVectorStore:
         top_k: int = 5,
     ) -> list[SearchResult]:
         """Run filtered cosine similarity search over course lesson chunks."""
+        if not await self._client.collection_exists(self._collection_name):
+            logger.debug(
+                "qdrant_search_skipped_missing_collection",
+                collection=self._collection_name,
+                course_id=course_id,
+            )
+            return []
+
         conditions: list[models.Condition] = [
             models.FieldCondition(
                 key="courseId",

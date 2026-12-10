@@ -6,7 +6,7 @@ from openai import AsyncOpenAI
 from qdrant_client import AsyncQdrantClient
 
 from app.api.dependencies import resolve_request_id
-from app.api.routes import health_router, ingest_router
+from app.api.routes import chat_router, health_router, ingest_router
 from app.config import (
     bind_log_context,
     clear_log_context,
@@ -106,6 +106,7 @@ async def request_context_middleware(
 
 app.include_router(health_router)
 app.include_router(ingest_router)
+app.include_router(chat_router)
 
 # TODO: Mount non-health routers with `dependencies=[Depends(verify_internal_api_key)]`
 # once calling from gencourse-backend instead of local direct testing.

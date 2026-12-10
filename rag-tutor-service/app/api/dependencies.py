@@ -26,6 +26,16 @@ def get_request_id(
     return request_id
 
 
+def get_trace_id(request: Request) -> str:
+    """Return the request's correlated trace ID set by request middleware."""
+    existing = getattr(request.state, "request_id", None)
+    if isinstance(existing, str) and existing:
+        return existing
+    request_id = resolve_request_id(request.headers.get("X-Request-Id"))
+    bind_log_context(trace_id=request_id)
+    return request_id
+
+
 def verify_internal_api_key(
     settings: Annotated[Settings, Depends(get_settings)],
     x_internal_api_key: Annotated[str | None, Header(alias="X-Internal-Api-Key")] = None,
