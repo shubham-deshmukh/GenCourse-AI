@@ -1,0 +1,44 @@
+import hmac
+import uuid
+from typing import Annotated
+
+from fastapi import Depends, Header, HTTPException, status
+
+from app.config.logging import bind_log_context
+from app.config.settings import Settings, get_settings
+
+
+def resolve_request_id(x_request_id: str | None) -> str:
+    """Normalize an incoming X-Request-Id or generate a new trace ID."""
+    request_id = x_request_id.strip() if x_request_id else ""
+    return request_id or uuid.uuid4().hex
+
+
+def get_request_id(
+    x_request_id: Annotated[str | None, Header(alias="X-Request-Id")] = None,
+) -> str:
+    """Extract X-Request-Id from the incoming request or generate a fresh trace ID."""
+    request_id = resolve_request_id(x_request_id)
+    bind_log_context(trace_id=request_id)
+    return request_id
+
+
+def verify_internal_api_key(
+    settings: Annotated[Settings, Depends(get_settings)],
+    x_internal_api_key: Annotated[str | None, Header(alias="X-Internal-Api-Key")] = None,
+) -> None:
+    """Validate X-Internal-Api-Key so only gencourse-backend can call protected routes.
+
+    TODO: Wire this dependency onto non-health routers when integrating with gencourse-backend.
+    """
+    expected_key = settings.INTERNAL_API_KEY
+    if not expected_key:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal API key is not configured on the service.",
+        )
+    if not x_internal_api_key or not hmac.compare_digest(x_internal_api_key, expected_key):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing internal API key.",
+        )
