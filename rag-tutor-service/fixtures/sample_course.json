@@ -1,0 +1,74 @@
+{
+  "courseId": "course_python_async_101",
+  "title": "Asynchronous Python & FastAPI Mastery",
+  "description": "Hands-on course covering asyncio event loops, concurrent I/O, and building production FastAPI microservices.",
+  "modules": [
+    {
+      "moduleId": "mod_asyncio_foundations",
+      "title": "Asyncio Foundations",
+      "order": 1,
+      "lessons": [
+        {
+          "lessonId": "lesson_event_loop",
+          "title": "Understanding the Event Loop and Coroutines",
+          "order": 1,
+          "objectives": [
+            "Explain cooperative multitasking in asyncio",
+            "Distinguish coroutines from regular Python functions",
+            "Use asyncio.gather for concurrent I/O tasks"
+          ],
+          "content": {
+            "en": "# Understanding the Event Loop\n\n## Cooperative Multitasking\n\nPython's `asyncio` runs coroutines on a single-threaded event loop using cooperative multitasking. Whenever a coroutine hits an `await` expression on an I/O-bound operation—such as an HTTP call or database query—it yields control back to the event loop so other ready tasks can make progress.\n\n### Blocking the Loop\n\nUnlike OS threads, coroutines do not get preempted mid-line. That means CPU-heavy loops without `await` will block the entire event loop and starve concurrent requests.\n\n```python\n# Run two async lookups concurrently\nimport asyncio\n\nasync def fetch_user(user_id: int) -> dict:\n    await asyncio.sleep(0.1)\n    return {\"id\": user_id}\n\nasync def main() -> None:\n    users = await asyncio.gather(fetch_user(1), fetch_user(2))\n    print(users)\n```\n\nWhen you need to run blocking CPU work inside an async service, offload it with `asyncio.to_thread` or a process pool instead of running it inline.",
+            "hi": "# इवेंट लूप को समझना\n\n## कोऑपरेटिव मल्टीटास्किंग\n\nPython का `asyncio` सिंगल-थ्रेडेड इवेंट लूप पर कोऑपरेटिव मल्टीटास्किंग के ज़रिए कोरूटीन चलाता है। जब कोई कोरूटीन HTTP कॉल या डेटाबेस क्वेरी जैसे I/O ऑपरेशन पर `await` करता है, तो वह नियंत्रण इवेंट लूप को वापस दे देता है ताकि अन्य टास्क चल सकें।\n\n### इवेंट लूप ब्लॉक होना\n\nCPU-भारी काम को सीधे async फ़ंक्शन में चलाने से पूरा इवेंट लूप ब्लॉक हो सकता है, इसलिए ऐसे काम को `asyncio.to_thread` में चलाना चाहिए।",
+            "mr": "# इव्हेंट लूप समजून घेणे\n\n## कोऑपरेटिव्ह मल्टीटास्किंग\n\nPython मधील `asyncio` सिंगल-थ्रेडेड इव्हेंट लूपवर कोऑपरेटिव्ह मल्टीटास्किंग वापरून कोरूटीन्स चालवते. जेव्हा एखादा कोरूटीन HTTP कॉल किंवा डेटाबेस क्वेरीसारख्या I/O ऑपरेशनवर `await` करतो, तेव्हा तो नियंत्रण इव्हेंट लूपकडे परत देतो जेणेकरून इतर कामे पुढे जाऊ शकतील."
+          },
+          "script": "Welcome to Asyncio Foundations. Today we look at how the event loop schedules coroutines concurrently."
+        },
+        {
+          "lessonId": "lesson_timeouts_cancellation",
+          "title": "Timeouts, Cancellation, and Resource Cleanup",
+          "order": 2,
+          "objectives": [
+            "Enforce bounded waiting with asyncio.wait_for",
+            "Handle CancelledError cleanly without swallowing cancellation",
+            "Close pooled clients in try/finally or async context managers"
+          ],
+          "content": {
+            "en": "# Timeouts and Cancellation\n\nNetwork calls to vector databases or LLM APIs can hang indefinitely if no timeout is configured. Wrapping awaited calls with `asyncio.wait_for(coro, timeout=3.0)` ensures your health checks and API endpoints fail fast.\n\nWhen a task is cancelled, Python raises `asyncio.CancelledError`. Always clean up sockets or locks in a `finally` block (or `async with`), and avoid catching bare `Exception` or swallowing `CancelledError` unless you immediately re-raise it."
+          }
+        }
+      ]
+    },
+    {
+      "moduleId": "mod_fastapi_services",
+      "title": "Building FastAPI Microservices",
+      "order": 2,
+      "lessons": [
+        {
+          "lessonId": "lesson_lifespan_pooling",
+          "title": "Connection Pooling with FastAPI Lifespan",
+          "order": 1,
+          "objectives": [
+            "Initialize shared async clients inside FastAPI lifespan",
+            "Avoid creating a new HTTP client on every request"
+          ],
+          "content": {
+            "en": "# Connection Pooling with Lifespan\n\nCreating a new `AsyncOpenAI` or `AsyncQdrantClient` inside every route handler wastes TCP connections and TLS handshakes. Instead, initialize pooled clients once inside FastAPI's `@asynccontextmanager async def lifespan(app)` and store them on `app.state`.\n\nIn the `finally` section of `lifespan`, await `.close()` on each client so shutdown drains cleanly without resource warnings."
+          }
+        },
+        {
+          "lessonId": "lesson_structured_logging",
+          "title": "Structured JSON Logging and Request Correlation",
+          "order": 2,
+          "objectives": [
+            "Bind trace_id across async boundaries with contextvars",
+            "Propagate X-Request-Id headers between microservices"
+          ],
+          "content": {
+            "en": "# Structured Logging and Correlation\n\nIn microservice architectures, plain text logs are hard to filter across containers. Using `structlog` with `contextvars` lets every log line automatically include `trace_id`, `course_id`, and `lesson_id` in JSON format.\n\nBy reading `X-Request-Id` from incoming requests (or generating a UUID if missing) inside HTTP middleware, you can trace a single student question from the Node.js backend through the Python RAG tutor service."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Environment & secrets
+.env
+.env.local
+.env.production
+.env.development
+.env.staging
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Testing, linting & type-checking caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Build & distribution artifacts
+build/
+dist/
+*.egg-info/
+
+# Logs & OS files
+*.log
+.DS_Store
