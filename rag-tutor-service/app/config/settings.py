@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     LLM_BASE_URL: str = Field(..., min_length=1)
     LLM_API_KEY: str = Field(..., min_length=1)
     QDRANT_URL: str = Field(..., min_length=1)
+    REDIS_URL: str = Field(..., min_length=1)
     EMBEDDING_MODEL: str = Field(..., min_length=1)
     CHAT_MODEL: str = Field(..., min_length=1)
 
@@ -34,8 +35,13 @@ class Settings(BaseSettings):
 
     QDRANT_COLLECTION_NAME: str = "course_lessons"
 
-    # TODO: Make REDIS_URL required once Redis is configured for this service.
-    REDIS_URL: str | None = None
+    # Redis Streams ingestion worker settings
+    INGESTION_STREAM_NAME: str = "course:ingestion"
+    INGESTION_GROUP_NAME: str = "rag-ingestion-workers"
+    INGESTION_DLQ_STREAM_NAME: str = "course:ingestion:dlq"
+    WORKER_HEARTBEAT_KEY: str = "rag:worker:heartbeat"
+    WORKER_HEARTBEAT_TTL_SECONDS: int = Field(default=15, ge=5)
+    WORKER_BLOCK_MS: int = Field(default=5000, ge=500)
 
     # TODO: Make INTERNAL_API_KEY required once backend-to-service auth is enforced.
     INTERNAL_API_KEY: str | None = None

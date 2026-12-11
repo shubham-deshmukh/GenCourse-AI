@@ -1,1 +1,7 @@
-# Background workers (e.g., Redis Streams ingestion_worker) will live here once Redis is configured.
+from app.workers.ingestion_worker import (
+    CourseDeletedEvent,
+    IngestionWorker,
+    LessonUpsertedEvent,
+)
+
+__all__ = ["CourseDeletedEvent", "IngestionWorker", "LessonUpsertedEvent"]

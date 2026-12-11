@@ -10,6 +10,7 @@ from app.core.prompt_builder import (
     build_tutor_messages,
     get_no_context_message,
     get_no_course_message,
+    get_service_unavailable_message,
 )
 from app.core.retriever import Retriever
 from app.main import app
@@ -29,8 +30,17 @@ def _set_required_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LLM_BASE_URL", "https://api.openai.com/v1")
     monkeypatch.setenv("LLM_API_KEY", "test-llm-key")
     monkeypatch.setenv("QDRANT_URL", "http://localhost:6333")
+    monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     monkeypatch.setenv("EMBEDDING_MODEL", "text-embedding-3-small")
     monkeypatch.setenv("CHAT_MODEL", "gpt-4o-mini")
+
+
+def _make_redis_mock(*, ping_ok: bool = True, worker_ok: bool = True) -> MagicMock:
+    mock_redis = MagicMock()
+    mock_redis.ping = AsyncMock(return_value=ping_ok)
+    mock_redis.exists = AsyncMock(return_value=1 if worker_ok else 0)
+    mock_redis.aclose = AsyncMock()
+    return mock_redis
 
 
 def _make_hit(
@@ -135,7 +145,7 @@ def test_prompt_builder_formats_sources_history_and_followup_query() -> None:
     assert [m.role for m in messages[1:]] == ["user", "assistant", "user"]
 
 
-def test_chat_without_course_id_skips_vector_and_llm_calls(
+def test_chat_returns_graceful_message_when_redis_or_worker_offline(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _set_required_env(monkeypatch)
@@ -146,8 +156,72 @@ def test_chat_without_course_id_skips_vector_and_llm_calls(
     mock_llm = MagicMock()
     mock_llm.generate = AsyncMock()
 
+    # Case 1: Redis container unreachable
+    mock_redis_down = MagicMock()
+    mock_redis_down.ping = AsyncMock(side_effect=ConnectionError("redis down"))
+    mock_redis_down.aclose = AsyncMock()
+
     with (
         patch("app.main.AsyncQdrantClient", return_value=mock_qdrant),
+        patch("app.main.Redis.from_url", return_value=mock_redis_down),
+        patch("app.main.OpenAIEmbeddingProvider", return_value=mock_embedder),
+        patch("app.main.OpenAILLMProvider", return_value=mock_llm),
+        TestClient(app) as client,
+    ):
+        res_redis = client.post(
+            "/chat",
+            json={"message": "Explain asyncio", "courseId": "course_1", "language": "hi"},
+            headers={"X-Request-Id": "trace-redis-down"},
+        )
+
+    assert res_redis.status_code == 200
+    assert res_redis.json() == {
+        "response": get_service_unavailable_message("hi"),
+        "citations": [],
+        "traceId": "trace-redis-down",
+    }
+
+    # Case 2: Redis up, but ingestion worker heartbeat missing
+    mock_redis_no_worker = _make_redis_mock(ping_ok=True, worker_ok=False)
+
+    with (
+        patch("app.main.AsyncQdrantClient", return_value=mock_qdrant),
+        patch("app.main.Redis.from_url", return_value=mock_redis_no_worker),
+        patch("app.main.OpenAIEmbeddingProvider", return_value=mock_embedder),
+        patch("app.main.OpenAILLMProvider", return_value=mock_llm),
+        TestClient(app) as client,
+    ):
+        res_worker = client.post(
+            "/chat",
+            json={"message": "Explain asyncio", "courseId": "course_1", "language": "en"},
+            headers={"X-Request-Id": "trace-worker-down"},
+        )
+
+    assert res_worker.status_code == 200
+    assert res_worker.json() == {
+        "response": get_service_unavailable_message("en"),
+        "citations": [],
+        "traceId": "trace-worker-down",
+    }
+    mock_embedder.embed_query.assert_not_awaited()
+    mock_llm.generate.assert_not_awaited()
+
+
+def test_chat_without_course_id_skips_vector_and_llm_calls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _set_required_env(monkeypatch)
+    mock_qdrant = MagicMock()
+    mock_qdrant.close = AsyncMock()
+    mock_redis = _make_redis_mock(ping_ok=True, worker_ok=True)
+    mock_embedder = MagicMock()
+    mock_embedder.embed_query = AsyncMock()
+    mock_llm = MagicMock()
+    mock_llm.generate = AsyncMock()
+
+    with (
+        patch("app.main.AsyncQdrantClient", return_value=mock_qdrant),
+        patch("app.main.Redis.from_url", return_value=mock_redis),
         patch("app.main.OpenAIEmbeddingProvider", return_value=mock_embedder),
         patch("app.main.OpenAILLMProvider", return_value=mock_llm),
         TestClient(app) as client,
@@ -173,6 +247,7 @@ def test_chat_with_empty_retrieval_returns_graceful_message_without_llm(
     _set_required_env(monkeypatch)
     mock_qdrant = MagicMock()
     mock_qdrant.close = AsyncMock()
+    mock_redis = _make_redis_mock(ping_ok=True, worker_ok=True)
     mock_embedder = MagicMock()
     mock_embedder.embed_query = AsyncMock(return_value=[0.3, 0.4])
     mock_store = MagicMock()
@@ -182,6 +257,7 @@ def test_chat_with_empty_retrieval_returns_graceful_message_without_llm(
 
     with (
         patch("app.main.AsyncQdrantClient", return_value=mock_qdrant),
+        patch("app.main.Redis.from_url", return_value=mock_redis),
         patch("app.main.OpenAIEmbeddingProvider", return_value=mock_embedder),
         patch("app.main.QdrantVectorStore", return_value=mock_store),
         patch("app.main.OpenAILLMProvider", return_value=mock_llm),
@@ -210,6 +286,7 @@ def test_chat_grounded_response_with_citations_and_validation(
     _set_required_env(monkeypatch)
     mock_qdrant = MagicMock()
     mock_qdrant.close = AsyncMock()
+    mock_redis = _make_redis_mock(ping_ok=True, worker_ok=True)
     mock_embedder = MagicMock()
     mock_embedder.embed_query = AsyncMock(return_value=[0.5, 0.6])
     mock_store = MagicMock()
@@ -224,6 +301,7 @@ def test_chat_grounded_response_with_citations_and_validation(
 
     with (
         patch("app.main.AsyncQdrantClient", return_value=mock_qdrant),
+        patch("app.main.Redis.from_url", return_value=mock_redis),
         patch("app.main.OpenAIEmbeddingProvider", return_value=mock_embedder),
         patch("app.main.QdrantVectorStore", return_value=mock_store),
         patch("app.main.OpenAILLMProvider", return_value=mock_llm),

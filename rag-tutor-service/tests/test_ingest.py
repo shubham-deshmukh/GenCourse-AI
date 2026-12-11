@@ -27,6 +27,7 @@ def _set_required_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LLM_BASE_URL", "https://api.openai.com/v1")
     monkeypatch.setenv("LLM_API_KEY", "test-llm-key")
     monkeypatch.setenv("QDRANT_URL", "http://localhost:6333")
+    monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     monkeypatch.setenv("EMBEDDING_MODEL", "text-embedding-3-small")
     monkeypatch.setenv("CHAT_MODEL", "gpt-4o-mini")
 
@@ -78,9 +79,12 @@ def test_ingest_and_delete_course_with_sample_fixture(monkeypatch: pytest.Monkey
 
     mock_embedder = MagicMock()
     mock_embedder.embed_documents = AsyncMock(side_effect=_fake_embed_documents)
+    mock_redis = MagicMock()
+    mock_redis.aclose = AsyncMock()
 
     with (
         patch("app.main.AsyncQdrantClient", return_value=mock_qdrant),
+        patch("app.main.Redis.from_url", return_value=mock_redis),
         patch("app.main.OpenAIEmbeddingProvider", return_value=mock_embedder),
         TestClient(app) as client,
     ):

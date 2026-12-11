@@ -39,6 +39,27 @@ _NO_CONTEXT_MESSAGES: dict[str, str] = {
 }
 
 
+_SERVICE_UNAVAILABLE_MESSAGES: dict[str, str] = {
+    "en": "The AI Tutor is temporarily unavailable right now. Please try again in a moment.",
+    "hi": (
+        "AI ट्यूटर सेवा इस समय अस्थायी रूप से उपलब्ध नहीं है। "
+        "कृपया थोड़ी देर बाद फिर प्रयास करें।"
+    ),
+    "mr": (
+        "AI ट्यूटर सेवा सध्या तात्पुरती उपलब्ध नाही. "
+        "कृपया थोड्या वेळाने पुन्हा प्रयत्न करा."
+    ),
+}
+
+
+def get_service_unavailable_message(language: str) -> str:
+    """Return a localized graceful message when Redis or the worker is offline."""
+    return _SERVICE_UNAVAILABLE_MESSAGES.get(
+        language.lower(),
+        _SERVICE_UNAVAILABLE_MESSAGES["en"],
+    )
+
+
 def get_no_course_message(language: str) -> str:
     """Return a localized graceful message when courseId is omitted."""
     return _NO_COURSE_MESSAGES.get(language.lower(), _NO_COURSE_MESSAGES["en"])

@@ -3,6 +3,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, Request, status
+from redis.asyncio import Redis
 
 from app.config.logging import bind_log_context
 from app.config.settings import Settings, get_settings
@@ -70,3 +71,8 @@ def get_vector_store(request: Request) -> VectorStore:
 def get_llm(request: Request) -> LLMProvider:
     """Return the pooled LLMProvider from application state."""
     return request.app.state.llm
+
+
+def get_redis(request: Request) -> Redis:
+    """Return the pooled async Redis client from application state."""
+    return request.app.state.redis_client
