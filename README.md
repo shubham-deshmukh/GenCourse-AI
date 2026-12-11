@@ -29,6 +29,12 @@ This project is organized as a monorepo containing the following components:
 │   └── src/               # Client source code
 │       ├── components/    # UI & interactive playground components
 │       └── store/         # Zustand state stores (auth, generation)
+├── rag-tutor-service/     # Python FastAPI RAG Tutor microservice & Redis Streams worker
+│   ├── app/               # Providers, chunker, retriever, prompt builder, routes & worker
+│   ├── fixtures/          # Sample multilingual course fixture
+│   ├── tests/             # Pytest unit test suite
+│   ├── Dockerfile         # Multi-stage uv + Python 3.12 container definition
+│   └── docker-compose.yml # Qdrant, Redis, worker, and RAG API compose stack
 └── docs/                  # Architecture, schemas, and testing documentation
     ├── architecture/      # Detailed workflow and subsystem architecture diagrams
     └── test/              # Grouped unit, integration, component, E2E, and load test docs
@@ -106,6 +112,7 @@ Here is a quick summary of testing commands:
 | Testing Scope | Command | Directory |
 | :--- | :--- | :--- |
 | **Backend Unit & Integration** | `npm run test` | `/backend` |
+| **RAG Tutor Service Unit** | `uv run pytest -v` | `/rag-tutor-service` |
 | **Frontend Unit & Components** | `npm run test` | `/frontend` |
 | **Playwright E2E Browser Journey** | `npx playwright test` | `/frontend` |
 | **Programmatic SSE Load Tests** | `node load-test.js` | `/backend` |
